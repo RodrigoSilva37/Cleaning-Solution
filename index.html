@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cleaning Solution | Pro Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        .sidebar { width: 260px; }
+        .card { background-color: #1e293b; border: 1px solid #334155; }
+        .input-dark { background-color: #334155; border: 1px solid #475569; color: white; outline: none; }
+        .input-dark:focus { border-color: #3b82f6; }
+        .tab-content { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950">
+        <div class="card p-8 rounded-xl shadow-2xl w-96 text-center">
+            <div class="mb-4 text-blue-500 text-5xl"><i class="fas fa-broom"></i></div>
+            <h1 class="text-2xl font-bold text-white mb-6">Cleaning Solution</h1>
+            <input type="text" id="user" placeholder="Usuário (admin)" class="input-dark w-full p-3 rounded mb-4 text-center">
+            <input type="password" id="pass" placeholder="Senha (123)" class="input-dark w-full p-3 rounded mb-6 text-center">
+            <button onclick="login()" class="bg-blue-600 hover:bg-blue-700 w-full py-3 rounded font-bold transition">Acessar Sistema</button>
+        </div>
+    </div>
+
+    <div id="main-content" class="hidden flex h-screen">
+        <aside class="sidebar bg-slate-900 border-r border-slate-800 flex flex-col">
+            <div class="p-6 text-xl font-bold text-blue-400 border-b border-slate-800 flex items-center gap-2">
+                <i class="fas fa-hand-sparkles"></i> Cleaning <span class="text-white">Solution</span>
+            </div>
+            <nav class="flex-1 p-4 space-y-2">
+                <button onclick="showTab('vendas')" class="w-full text-left p-3 rounded hover:bg-slate-800 flex items-center gap-3">
+                    <i class="fas fa-chart-line text-blue-400"></i> Painel de Vendas
+                </button>
+                <button onclick="showTab('cadastro')" class="w-full text-left p-3 rounded hover:bg-slate-800 flex items-center gap-3">
+                    <i class="fas fa-users text-green-400"></i> Clientes
+                </button>
+                <button onclick="gerarPDF()" class="w-full text-left p-3 rounded hover:bg-slate-800 flex items-center gap-3 text-amber-400">
+                    <i class="fas fa-file-pdf"></i> Exportar Relatório
+                </button>
+                <button onclick="logout()" class="w-full text-left p-3 rounded hover:bg-red-900/30 text-red-400 flex items-center gap-3 mt-10">
+                    <i class="fas fa-power-off"></i> Sair
+                </button>
+            </nav>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto p-8">
+            
+            <section id="tab-vendas" class="tab-content">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-3xl font-bold">Resumo Financeiro</h2>
+                    <div class="card px-4 py-2 rounded-lg text-sm text-slate-400 border-blue-500/30">
+                        Status: <span class="text-green-400 font-bold">Online</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                    <div class="card p-6 rounded-xl flex flex-col justify-center">
+                        <p class="text-slate-400">Total Acumulado</p>
+                        <h3 class="text-4xl font-bold text-green-400" id="total-vendas">R$ 0,00</h3>
+                    </div>
+                    <div class="card p-6 rounded-xl lg:col-span-2">
+                        <canvas id="meuGrafico" height="100"></canvas>
+                    </div>
+                </div>
+
+                <div class="card p-6 rounded-xl mb-8">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="fas fa-plus-circle text-blue-500"></i> Novo Lançamento</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <input type="text" id="venda-servico" placeholder="Serviço (ex: Limpeza Comercial)" class="input-dark p-3 rounded">
+                        <input type="number" id="venda-valor" placeholder="Valor (R$)" class="input-dark p-3 rounded">
+                        <button onclick="registrarVenda()" class="bg-blue-600 hover:bg-blue-700 p-3 rounded font-bold transition flex items-center justify-center gap-2">
+                            <i class="fas fa-check"></i> Salvar Venda
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card rounded-xl overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-800 text-slate-300">
+                            <tr>
+                                <th class="p-4">Serviço / Item</th>
+                                <th class="p-4">Valor</th>
+                                <th class="p-4">Data Registro</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-vendas" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="tab-cadastro" class="tab-content hidden">
+                <h2 class="text-3xl font-bold mb-6 text-green-400">Gestão de Clientes</h2>
+                <div class="card p-6 rounded-xl mb-8 border-green-500/20">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <input type="text" id="cad-nome" placeholder="Nome Completo" class="input-dark p-3 rounded">
+                        <input type="text" id="cad-tel" placeholder="WhatsApp" class="input-dark p-3 rounded">
+                        <button onclick="cadastrarCliente()" class="bg-green-600 hover:bg-green-700 p-3 rounded font-bold transition">Cadastrar</button>
+                    </div>
+                </div>
+                <div id="lista-clientes" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        let meuGrafico;
+        let dbVendas = JSON.parse(localStorage.getItem('vendas')) || [];
+        let dbClientes = JSON.parse(localStorage.getItem('clientes')) || [];
+
+        function login() {
+            const u = document.getElementById('user').value;
+            const p = document.getElementById('pass').value;
+            if(u === 'admin' && p === '123') {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('hidden');
+                inicializarGrafico();
+                renderAll();
+            } else { alert('Acesso inválido!'); }
+        }
+
+        function logout() { location.reload(); }
+
+        function showTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+        }
+
+        function registrarVenda() {
+            const serv = document.getElementById('venda-servico').value;
+            const val = document.getElementById('venda-valor').value;
+            if(!serv || !val) return alert("Preencha todos os campos!");
+
+            dbVendas.push({ serv, val: parseFloat(val), data: new Date().toLocaleDateString() });
+            localStorage.setItem('vendas', JSON.stringify(dbVendas));
+            
+            document.getElementById('venda-servico').value = '';
+            document.getElementById('venda-valor').value = '';
+            renderAll();
+            atualizarGrafico();
+        }
+
+        function cadastrarCliente() {
+            const nome = document.getElementById('cad-nome').value;
+            const tel = document.getElementById('cad-tel').value;
+            if(!nome || !tel) return alert("Preencha os dados do cliente!");
+
+            dbClientes.push({ nome, tel });
+            localStorage.setItem('clientes', JSON.stringify(dbClientes));
+            
+            document.getElementById('cad-nome').value = '';
+            document.getElementById('cad-tel').value = '';
+            renderAll();
+        }
+
+        function renderAll() {
+            // Render Vendas
+            const listaV = document.getElementById('lista-vendas');
+            listaV.innerHTML = '';
+            let total = 0;
+            dbVendas.slice().reverse().forEach(v => {
+                total += v.val;
+                listaV.innerHTML += `<tr class="hover:bg-slate-800/50"><td class="p-4 font-medium">${v.serv}</td><td class="p-4 text-green-400 font-bold">R$ ${v.val.toFixed(2)}</td><td class="p-4 text-slate-400 text-sm">${v.data}</td></tr>`;
+            });
+            document.getElementById('total-vendas').innerText = `R$ ${total.toFixed(2)}`;
+
+            // Render Clientes
+            const listaC = document.getElementById('lista-clientes');
+            listaC.innerHTML = '';
+            dbClientes.forEach(c => {
+                listaC.innerHTML += `<div class="card p-4 rounded-xl border-t-2 border-green-500 shadow-lg">
+                    <p class="font-bold text-white mb-1">${c.nome}</p>
+                    <p class="text-slate-400 text-sm"><i class="fab fa-whatsapp"></i> ${c.tel}</p>
+                </div>`;
+            });
+        }
+
+        // --- FUNCIONALIDADE DE GRÁFICO ---
+        function inicializarGrafico() {
+            const ctx = document.getElementById('meuGrafico').getContext('2d');
+            meuGrafico = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Vendas (R$)',
+                        data: [],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#334155' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+            atualizarGrafico();
+        }
+
+        function atualizarGrafico() {
+            if(!meuGrafico) return;
+            const ultimasVendas = dbVendas.slice(-7); // Mostra últimas 7 vendas
+            meuGrafico.data.labels = ultimasVendas.map(v => v.serv.substring(0, 10));
+            meuGrafico.data.datasets[0].data = ultimasVendas.map(v => v.val);
+            meuGrafico.update();
+        }
+
+        // --- FUNCIONALIDADE DE PDF ---
+        function gerarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            doc.setFontSize(20);
+            doc.setTextColor(40);
+            doc.text("Cleaning Solution - Relatório de Vendas", 14, 22);
+            
+            const head = [['Serviço', 'Valor (R$)', 'Data']];
+            const data = dbVendas.map(v => [v.serv, v.val.toFixed(2), v.data]);
+
+            doc.autoTable({
+                head: head,
+                body: data,
+                startY: 30,
+                theme: 'striped'
+            });
+
+            doc.save('Relatorio_Cleaning_Solution.pdf');
+        }
+    </script>
+</body>
+</html>
